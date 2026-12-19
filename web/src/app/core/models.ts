@@ -7,6 +7,16 @@ export interface User {
   role: Role;
 }
 
+/** A user as the administrator sees it, with the number of plots owned and advised. */
+export interface AdminUser extends User {
+  owned: number;
+  advised: number;
+}
+
+export const ROLES: Role[] = ['producer', 'advisor', 'admin'];
+
+export const MIN_PASSWORD_LENGTH = 8;
+
 export interface Session {
   token: string;
   user: User;

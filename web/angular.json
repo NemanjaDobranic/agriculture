@@ -35,9 +35,15 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource-variable/public-sans/wght.css",
+              "node_modules/@fontsource-variable/fraunces/wght.css",
+              "node_modules/leaflet/dist/leaflet.css",
               "src/styles.scss"
             ],
-            "scripts": []
+            "scripts": [],
+            "allowedCommonJsDependencies": [
+              "leaflet"
+            ]
           },
           "configurations": {
             "production": {

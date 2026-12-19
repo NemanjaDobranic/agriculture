@@ -6,7 +6,7 @@ A full-stack application for monitoring agrometeorological conditions on crop pr
 
 **Live demo:** https://nemanjadobranic.github.io/agriculture/
 
-Built with **Angular 19, TypeScript, Apache ECharts, Flask and SQLite**. The whole interface, including every chart, is available in **English and Serbian** and switches without a reload.
+Built with **Angular 19, TypeScript, Apache ECharts, Leaflet, Flask and SQLite**. The whole interface, including every chart, is available in **English and Serbian** and switches without a reload.
 
 ![Dashboard](./screenshots/dashboard-en.png)
 
@@ -36,16 +36,23 @@ Angular client  ──HTTP + bearer token──▶  Flask REST API  ──▶  S
 | Heatmap | Plot analytics | Air temperature by hour of day over the last 14 days |
 | Area and line | Plot analytics | Daylight intensity and wind speed |
 
-Tooltips, axis labels, dates and number formats follow the selected language.
+Tooltips, axis labels, dates and number formats follow the selected language. The dashboard also has a **map of the plots** (Leaflet and OpenStreetMap) where each marker is coloured by its current soil moisture.
 
 ## Features
 
-- **Sign in with roles.** Email and password, a signed token with an expiry, and three roles: producer, advisor and administrator.
-- **Dashboard.** Key figures, four charts and a list of plots that need attention (dry soil, high temperature, yield below plan).
+- **Accounts and roles.** Registration, sign in with email and password, a signed token with an expiry, and three roles: producer, advisor and administrator. New accounts start as producers.
+- **Dashboard.** Current conditions, four charts, the plot map and a list of plots that need attention (dry soil, high temperature, yield below plan).
 - **Plot analytics.** Period switch (24 hours, 7 days, 30 days), zoomable timeline and a statistics table with minimum, average, maximum and current value per sensor.
-- **Plot management.** Sortable and filterable table, add and edit forms validated in the client and again by the API, delete with confirmation.
+- **Plot management.** Sortable and filterable table, add and edit forms validated in the client and again by the API, delete with confirmation. The location is picked by clicking the map or by typing coordinates.
 - **Advisor assignment.** The administrator assigns an advisor to each plot from the table.
+- **User administration.** The administrator changes roles, issues a one-time temporary password and deletes accounts. The API refuses changes that would orphan plots.
+- **Passwords.** Every user can change their own password. There is no mail server, so a forgotten password is reset by the administrator instead of by email.
+- **Phone layout.** Below 860 px the side navigation becomes a bottom bar and the panels stack in one column.
 - **Two languages.** English and Serbian. The Serbian dictionary is type-checked against the English one, so a missing translation fails the build.
+
+## Design
+
+The interface is built to be read outdoors in daylight: a warm paper background, field-green navigation and one colour per measured quantity (sun for air temperature, sky for air humidity, water for soil moisture, clay for soil temperature). The same colours are used in every chart, gauge and table. Fonts are Fraunces for titles and Public Sans for the interface, both bundled with the app. Animations are switched off when the system asks for reduced motion.
 
 ## Screenshots
 
@@ -57,21 +64,36 @@ Tooltips, axis labels, dates and number formats follow the selected language.
 
 ![Land plots](./screenshots/lands-en.png)
 
-### Add a plot, with validation
+### Add a plot, with validation and a map picker
 
 ![Add plot form](./screenshots/form-en.png)
+
+### Users, administrator view
+
+![Users](./screenshots/users-en.png)
 
 ### Sign in
 
 ![Sign in](./screenshots/login-en.png)
 
+### On a phone
+
+<p>
+  <img src="./screenshots/mobile-login.png" alt="Sign in on a phone" width="24%" />
+  <img src="./screenshots/mobile-dashboard.png" alt="Dashboard on a phone" width="24%" />
+  <img src="./screenshots/mobile-analytics.png" alt="Plot analytics on a phone" width="24%" />
+  <img src="./screenshots/mobile-form.png" alt="Plot form on a phone" width="24%" />
+</p>
+
 ## API
 
-All routes except sign-in require an `Authorization: Bearer <token>` header.
+All routes except sign-in and registration require an `Authorization: Bearer <token>` header.
 
 | Method and path | Role | Purpose |
 |---|---|---|
 | `POST /api/auth/login` | anyone | Exchange email and password for a token |
+| `POST /api/auth/register` | anyone | Create a producer account and sign in |
+| `PUT /api/me/password` | any | Change your own password |
 | `GET /api/lands` | any | Plots the user may see, each with its latest reading |
 | `POST /api/lands` | producer | Create a plot; its sensor history starts immediately |
 | `PUT /api/lands/:id` | producer, admin | Update a plot |
@@ -80,6 +102,10 @@ All routes except sign-in require an `Authorization: Bearer <token>` header.
 | `GET /api/lands/:id/readings?hours=` | any | Hourly readings, up to 30 days |
 | `GET /api/overview` | any | 7-day trend and 24-hour averages across visible plots |
 | `GET /api/advisors` | admin | Advisors that can be assigned |
+| `GET /api/users` | admin | All accounts with the number of plots owned and advised |
+| `PUT /api/users/:id` | admin | Change a role |
+| `POST /api/users/:id/reset-password` | admin | Set a temporary password, returned once |
+| `DELETE /api/users/:id` | admin | Delete an account that owns no plots |
 
 A producer reaches only their own plots and an advisor only the assigned ones; anything else answers `404`.
 
@@ -88,7 +114,7 @@ A producer reaches only their own plots and an advisor only the assigned ones; a
 | Layer | Tools |
 |---|---|
 | Web client | Angular 19 (standalone components, signals, lazy routes, reactive forms, HTTP interceptor), TypeScript, SCSS |
-| Charts | Apache ECharts 6, tree-shaken modules |
+| Charts and map | Apache ECharts 6 (tree-shaken modules), Leaflet with OpenStreetMap tiles |
 | API | Flask 3, signed tokens (`itsdangerous`), hashed passwords (`werkzeug`) |
 | Database | SQLite |
 | Tests | `unittest` for the API, Jasmine and Karma for the client |
@@ -103,8 +129,8 @@ api/
 └── tests/           API and generator tests
 web/src/app/
 ├── core/            models, API client, state, translations
-├── pages/           sign in, dashboard, plots, plot analytics, plot form
-└── shared/          chart directive, chart theme, language switch
+├── pages/           sign in, dashboard, plots, plot analytics, plot form, users, account
+└── shared/          chart directive, chart theme, map, icons, language switch
 ```
 
 ## Getting started
@@ -184,7 +210,7 @@ npm test
 
 Sensor readings are **simulated** by the server generator; no physical sensors are connected.
 
-The live demo is a static site, so it cannot run Flask. It is built with `ng build --configuration production,demo`, which swaps the HTTP client for an in-browser stand-in with the same demo accounts and plots. Changes made there reset when the page reloads. Run the project locally to use the real API and database.
+The live demo is a static site, so it cannot run Flask. It is built with `ng build --configuration production,demo`, which swaps the HTTP client for an in-browser stand-in with the same demo accounts, plots and rules. Changes made there, including new accounts, reset when the page reloads. Run the project locally to use the real API and database.
 
 ---
 
@@ -196,7 +222,7 @@ Full-stack aplikacija za praćenje agrometeoroloških uslova na površinama pod 
 
 **Demo:** https://nemanjadobranic.github.io/agriculture/
 
-Urađeno u tehnologijama **Angular 19, TypeScript, Apache ECharts, Flask i SQLite**. Cijeli interfejs, uključujući sve grafikone, dostupan je na **engleskom i srpskom** i mijenja se bez ponovnog učitavanja.
+Urađeno u tehnologijama **Angular 19, TypeScript, Apache ECharts, Leaflet, Flask i SQLite**. Cijeli interfejs, uključujući sve grafikone, dostupan je na **engleskom i srpskom** i mijenja se bez ponovnog učitavanja.
 
 ![Kontrolna tabla](./screenshots/dashboard-sr.png)
 
@@ -220,16 +246,23 @@ Urađeno u tehnologijama **Angular 19, TypeScript, Apache ECharts, Flask i SQLit
 | Toplotna mapa | Analiza površine | Temperatura vazduha po satu u danu za zadnjih 14 dana |
 | Površinski i linijski | Analiza površine | Intenzitet dnevne svjetlosti i brzina vjetra |
 
-Opisi, oznake na osama, datumi i format brojeva prate izabrani jezik.
+Opisi, oznake na osama, datumi i format brojeva prate izabrani jezik. Kontrolna tabla ima i **mapu površina** (Leaflet i OpenStreetMap) na kojoj boja oznake pokazuje trenutnu vlažnost zemljišta.
 
 ### Mogućnosti
 
-- **Prijava sa ulogama.** E-pošta i lozinka, potpisan token sa rokom važenja i tri uloge: proizvođač, savjetodavac i administrator.
-- **Kontrolna tabla.** Ključni pokazatelji, četiri grafikona i spisak površina koje traže pažnju (suvo zemljište, visoka temperatura, prinos ispod plana).
+- **Nalozi i uloge.** Registracija, prijava e-poštom i lozinkom, potpisan token sa rokom važenja i tri uloge: proizvođač, savjetodavac i administrator. Novi nalog počinje kao proizvođač.
+- **Kontrolna tabla.** Trenutni uslovi, četiri grafikona, mapa površina i spisak površina koje traže pažnju (suvo zemljište, visoka temperatura, prinos ispod plana).
 - **Analiza površine.** Izbor perioda (24 sata, 7 dana, 30 dana), vremenski prikaz sa uvećanjem i tabela sa najmanjom, prosječnom, najvećom i trenutnom vrijednošću po senzoru.
-- **Upravljanje površinama.** Tabela sa sortiranjem i filterima, forme za dodavanje i izmjenu koje provjeravaju i klijent i API, brisanje uz potvrdu.
+- **Upravljanje površinama.** Tabela sa sortiranjem i filterima, forme za dodavanje i izmjenu koje provjeravaju i klijent i API, brisanje uz potvrdu. Lokacija se bira klikom na mapu ili unosom koordinata.
 - **Dodjela savjetodavca.** Administrator dodjeljuje savjetodavca svakoj površini iz tabele.
+- **Upravljanje korisnicima.** Administrator mijenja uloge, izdaje jednokratnu privremenu lozinku i briše naloge. API odbija izmjene koje bi površine ostavile bez vlasnika.
+- **Lozinke.** Svaki korisnik može promijeniti svoju lozinku. Server za e-poštu ne postoji, pa zaboravljenu lozinku resetuje administrator, a ne poruka e-pošte.
+- **Prikaz na telefonu.** Ispod 860 px bočna navigacija postaje donja traka, a paneli se slažu u jednu kolonu.
 - **Dva jezika.** Engleski i srpski. Srpski rječnik se provjerava prema engleskom, pa prevod koji nedostaje obara build.
+
+### Dizajn
+
+Interfejs je pravljen za čitanje napolju, na dnevnom svjetlu: topla pozadina boje papira, navigacija u zelenoj boji polja i po jedna boja za svaku mjerenu veličinu (sunce za temperaturu vazduha, nebo za vlažnost vazduha, voda za vlažnost zemljišta, glina za temperaturu zemljišta). Iste boje se koriste u svakom grafikonu, mjeraču i tabeli. Fontovi su Fraunces za naslove i Public Sans za interfejs. Animacije se gase kada sistem traži smanjeno kretanje.
 
 ### Slike ekrana
 
@@ -241,9 +274,13 @@ Opisi, oznake na osama, datumi i format brojeva prate izabrani jezik.
 
 ![Površine](./screenshots/lands-sr.png)
 
-#### Dodavanje površine, sa provjerom unosa
+#### Dodavanje površine, sa provjerom unosa i izborom na mapi
 
 ![Forma za dodavanje površine](./screenshots/form-sr.png)
+
+#### Korisnici, pogled administratora
+
+![Korisnici](./screenshots/users-sr.png)
 
 #### Prijava
 
@@ -262,4 +299,4 @@ Demo nalozi su navedeni u engleskom dijelu; svi koriste lozinku `demo1234`. Test
 
 Očitanja senzora su **simulirana** generatorom na serveru; fizički senzori nisu povezani.
 
-Demo sajt je statičan, pa ne može da pokrene Flask. Pravi se sa `ng build --configuration production,demo`, što HTTP klijent zamjenjuje zamjenom u browseru sa istim demo nalozima i površinama. Izmjene tamo nestaju kada se stranica ponovo učita. Za pravi API i bazu pokrenite projekat lokalno.
+Demo sajt je statičan, pa ne može da pokrene Flask. Pravi se sa `ng build --configuration production,demo`, što HTTP klijent zamjenjuje zamjenom u browseru sa istim demo nalozima, površinama i pravilima. Izmjene tamo, uključujući nove naloge, nestaju kada se stranica ponovo učita. Za pravi API i bazu pokrenite projekat lokalno.

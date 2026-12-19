@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Api } from './api';
-import { Land, LandInput, Overview, Reading, Session, User } from './models';
+import { AdminUser, Land, LandInput, Overview, Reading, Role, Session, User } from './models';
 
 /** Relative to the page, so the same build works behind any path that proxies `api/`. */
 const BASE = 'api';
@@ -13,6 +13,31 @@ export class HttpApi extends Api {
 
   login(email: string, password: string): Promise<Session> {
     return firstValueFrom(this.http.post<Session>(`${BASE}/auth/login`, { email, password }));
+  }
+
+  register(name: string, email: string, password: string): Promise<Session> {
+    return firstValueFrom(this.http.post<Session>(`${BASE}/auth/register`, { name, email, password }));
+  }
+
+  changePassword(current: string, next: string): Promise<void> {
+    return firstValueFrom(this.http.put<void>(`${BASE}/me/password`, { current, next }));
+  }
+
+  users(): Promise<AdminUser[]> {
+    return firstValueFrom(this.http.get<AdminUser[]>(`${BASE}/users`));
+  }
+
+  setRole(userId: number, role: Role): Promise<void> {
+    return firstValueFrom(this.http.put<void>(`${BASE}/users/${userId}`, { role }));
+  }
+
+  async resetPassword(userId: number): Promise<string> {
+    const response = await firstValueFrom(this.http.post<{ password: string }>(`${BASE}/users/${userId}/reset-password`, null));
+    return response.password;
+  }
+
+  removeUser(userId: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${BASE}/users/${userId}`));
   }
 
   lands(): Promise<Land[]> {

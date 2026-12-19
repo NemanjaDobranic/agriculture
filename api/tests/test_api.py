@@ -90,6 +90,57 @@ class ApiTest(unittest.TestCase):
         cleared = self.client.put("/api/lands/4/advisor", json={"advisorId": None}, headers=admin)
         self.assertIsNone(cleared.json["advisorId"])
 
+    def test_register_validates_and_signs_in_as_producer(self):
+        account = {"name": "New Grower", "email": "New.Grower@Example.com", "password": "long-enough"}
+        for bad in ({**account, "email": "nope"}, {**account, "password": "short"}, {**account, "name": "x"}):
+            self.assertEqual(self.client.post("/api/auth/register", json=bad).status_code, 400)
+        created = self.client.post("/api/auth/register", json=account)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json["user"]["role"], "producer")
+        self.assertEqual(created.json["user"]["email"], "new.grower@example.com")
+        headers = {"Authorization": "Bearer " + created.json["token"]}
+        self.assertEqual(self.client.get("/api/lands", headers=headers).json, [])
+        self.assertEqual(self.client.post("/api/auth/register", json=account).status_code, 409)
+
+    def test_change_password_needs_the_current_one(self):
+        sam = self.auth("sam.rivera@example.com")
+        wrong = self.client.put("/api/me/password", json={"current": "nope", "next": "brand-new-pass"}, headers=sam)
+        self.assertEqual(wrong.status_code, 403)
+        short = self.client.put("/api/me/password", json={"current": DEMO_PASSWORD, "next": "short"}, headers=sam)
+        self.assertEqual(short.status_code, 400)
+        ok = self.client.put("/api/me/password", json={"current": DEMO_PASSWORD, "next": "brand-new-pass"}, headers=sam)
+        self.assertEqual(ok.status_code, 204)
+        login = lambda password: self.client.post("/api/auth/login", json={"email": "sam.rivera@example.com", "password": password})
+        self.assertEqual(login(DEMO_PASSWORD).status_code, 401)
+        self.assertEqual(login("brand-new-pass").status_code, 200)
+
+    def test_user_administration(self):
+        admin = self.auth("alex.morgan@example.com")
+        self.assertEqual(self.client.get("/api/users", headers=self.auth("sam.rivera@example.com")).status_code, 403)
+        listed = {user["email"]: user for user in self.client.get("/api/users", headers=admin).json}
+        self.assertEqual(len(listed), 5)
+        self.assertEqual(listed["sam.rivera@example.com"]["owned"], 4)
+        self.assertEqual(listed["taylor.kim@example.com"]["advised"], 3)
+
+        # An administrator cannot lock themselves out, and plot owners stay producers.
+        self.assertEqual(self.client.put("/api/users/5", json={"role": "producer"}, headers=admin).status_code, 409)
+        self.assertEqual(self.client.delete("/api/users/5", headers=admin).status_code, 409)
+        self.assertEqual(self.client.put("/api/users/1", json={"role": "advisor"}, headers=admin).status_code, 409)
+        self.assertEqual(self.client.delete("/api/users/1", headers=admin).status_code, 409)
+        self.assertEqual(self.client.put("/api/users/3", json={"role": "wizard"}, headers=admin).status_code, 400)
+
+        # Demoting an advisor releases their plots.
+        self.assertEqual(self.client.put("/api/users/3", json={"role": "producer"}, headers=admin).status_code, 204)
+        self.assertTrue(all(land["advisorId"] != 3 for land in self.client.get("/api/lands", headers=admin).json))
+
+        reset = self.client.post("/api/users/4/reset-password", headers=admin)
+        login = self.client.post("/api/auth/login", json={"email": "casey.novak@example.com", "password": reset.json["password"]})
+        self.assertEqual(login.status_code, 200)
+
+        self.assertEqual(self.client.delete("/api/users/4", headers=admin).status_code, 204)
+        self.assertEqual(len(self.client.get("/api/users", headers=admin).json), 4)
+        self.assertEqual(self.client.delete("/api/users/99", headers=admin).status_code, 404)
+
     def test_overview_covers_seven_days(self):
         overview = self.client.get("/api/overview", headers=self.auth("alex.morgan@example.com")).json
         self.assertEqual(len(overview["trend"]), 168)

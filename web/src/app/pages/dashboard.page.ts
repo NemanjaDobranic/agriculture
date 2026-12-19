@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { EChartsCoreOption } from 'echarts/core';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
@@ -7,9 +7,13 @@ import { Land, Overview } from '../core/models';
 import { Store } from '../core/store';
 import { C, PALETTE, axisStyle, fade, legendStyle, tooltipStyle } from '../shared/chart-theme';
 import { ChartDirective } from '../shared/chart.directive';
+import { Icon } from '../shared/icon';
+import { MapMarker, PlotMap } from '../shared/plot-map';
 
 /** Soil moisture below this is flagged as dry. */
 export const DRY_THRESHOLD = 35;
+/** Below this the soil is drying out but not yet dry. */
+const MOIST_THRESHOLD = 50;
 const HOT_THRESHOLD = 30;
 
 interface Alert {
@@ -20,89 +24,147 @@ interface Alert {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [ChartDirective, RouterLink],
+  imports: [ChartDirective, RouterLink, Icon, PlotMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-head">
       <div>
         <h1>{{ t('dash.title') }}</h1>
-        <p class="muted">{{ t('dash.subtitle') }}</p>
+        <p class="muted">{{ bulletin() || t('dash.subtitle') }}</p>
       </div>
+      @if (role() === 'producer') {
+        <a class="btn primary" routerLink="/lands/new"><app-icon name="plus" />{{ t('nav.addLand') }}</a>
+      }
     </header>
 
-    <section class="kpis">
-      <article class="card kpi">
-        <span class="kpi-label">{{ t('kpi.plots') }}</span>
-        <strong>{{ lands().length }}</strong>
-        <span class="muted">{{ i18n.num(totalArea(), 2) }} {{ t('unit.ha') }} · {{ t('kpi.area') }}</span>
-      </article>
-      <article class="card kpi">
-        <span class="kpi-label">{{ t('kpi.airTemp') }}</span>
-        <strong class="amber">{{ i18n.num(avgAirTemp(), 1) }} <small>°C</small></strong>
-        <span class="muted">{{ t('kpi.last24h') }}</span>
-      </article>
-      <article class="card kpi">
-        <span class="kpi-label">{{ t('kpi.soilMoisture') }}</span>
-        <strong class="blue">{{ i18n.num(avgMoisture(), 1) }} <small>%</small></strong>
-        <span class="muted">{{ t('kpi.last24h') }}</span>
-      </article>
-      <article class="card kpi">
-        <span class="kpi-label">{{ t('kpi.yield') }}</span>
-        <strong [class.green]="realization() >= 100" [class.red]="realization() < 100">{{ i18n.num(realization(), 1) }} <small>%</small></strong>
-        <span class="muted">{{ t('kpi.vsExpected') }}</span>
-      </article>
-    </section>
+    @if (store.loaded() && !lands().length) {
+      <section class="panel empty">
+        <h2>{{ t('dash.empty.title') }}</h2>
+        <p>{{ t(emptyKey()) }}</p>
+        @if (role() === 'producer') {
+          <a class="btn primary" routerLink="/lands/new"><app-icon name="plus" />{{ t('nav.addLand') }}</a>
+        }
+      </section>
+    } @else {
+      <section class="panel conditions" [attr.aria-busy]="!store.loaded()">
+        <div class="reading">
+          <span class="reading-label"><app-icon name="plots" />{{ t('kpi.plots') }}</span>
+          <strong>{{ lands().length }}</strong>
+          <span class="muted">{{ i18n.num(totalArea(), 2) }} {{ t('unit.ha') }} · {{ t('kpi.area') }}</span>
+        </div>
+        <div class="reading">
+          <span class="reading-label"><app-icon name="thermometer" />{{ t('kpi.airTemp') }}</span>
+          <strong>{{ i18n.num(avgAirTemp(), 1) }}<small>°C</small></strong>
+          <span class="muted">{{ t('kpi.last24h') }}</span>
+        </div>
+        <div class="reading">
+          <span class="reading-label"><app-icon name="droplet" />{{ t('kpi.soilMoisture') }}</span>
+          <strong>{{ i18n.num(avgMoisture(), 1) }}<small>%</small></strong>
+          <span class="muted">{{ t('kpi.last24h') }}</span>
+        </div>
+        <div class="reading">
+          <span class="reading-label"><app-icon name="sprout" />{{ t('kpi.yield') }}</span>
+          <strong [class.below]="realization() < 100">{{ i18n.num(realization(), 1) }}<small>%</small></strong>
+          <span class="muted">{{ t('kpi.vsExpected') }}</span>
+        </div>
+      </section>
 
-    <section class="grid two">
-      <article class="card">
-        <h2>{{ t('chart.trend') }}</h2>
-        <p class="muted">{{ t('chart.trend.note') }}</p>
-        <div class="chart" [appChart]="trendOption()"></div>
-      </article>
-      <article class="card">
-        <h2>{{ t('chart.crops') }}</h2>
-        <p class="muted">{{ t('unit.ha') }}</p>
-        <div class="chart" [appChart]="cropOption()"></div>
-      </article>
-    </section>
+      <div class="board">
+        <section class="panel wide">
+          <h2>{{ t('chart.trend') }}</h2>
+          <p class="muted">{{ t('chart.trend.note') }}</p>
+          <div class="chart" [appChart]="trendOption()"></div>
+        </section>
 
-    <section class="grid two">
-      <article class="card">
-        <h2>{{ t('chart.yield') }}</h2>
-        <p class="muted">{{ t('unit.kg') }}</p>
-        <div class="chart" [appChart]="yieldOption()"></div>
-      </article>
-      <article class="card">
-        <h2>{{ t('chart.moisture') }}</h2>
-        <p class="muted">{{ t('chart.moisture.note') }}</p>
-        <div class="chart" [appChart]="moistureOption()"></div>
-      </article>
-    </section>
-
-    <section class="card">
-      <h2>{{ t('alerts.title') }}</h2>
-      @if (alerts().length) {
-        <ul class="alerts">
-          @for (alert of alerts(); track alert.land.id + alert.text) {
-            <li>
-              <span class="dot" [class.danger]="alert.tone === 'danger'"></span>
-              <a [routerLink]="['/lands', alert.land.id]">{{ alert.land.name }}</a>
-              <span class="muted">{{ alert.text }}</span>
-            </li>
+        <section class="panel narrow">
+          <h2>{{ t('alerts.title') }}</h2>
+          @if (alerts().length) {
+            <ul class="alerts">
+              @for (alert of alerts(); track alert.land.id + alert.text) {
+                <li [class.danger]="alert.tone === 'danger'">
+                  <app-icon name="alert" />
+                  <span>
+                    <a [routerLink]="['/lands', alert.land.id]">{{ alert.land.name }}</a>
+                    <span class="muted">{{ alert.text }}</span>
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted calm">{{ t('alerts.none') }}</p>
           }
-        </ul>
-      } @else {
-        <p class="muted">{{ t('alerts.none') }}</p>
-      }
-    </section>
+        </section>
+
+        <section class="panel narrow">
+          <h2>{{ t('map.title') }}</h2>
+          <p class="muted legend">
+            {{ t('map.note') }}:
+            <span class="key ok">{{ t('map.legend.ok') }}</span>
+            <span class="key warn">{{ t('map.legend.warn') }}</span>
+            <span class="key danger">{{ t('map.legend.danger') }}</span>
+          </p>
+          <app-plot-map [markers]="markers()" [label]="t('map.label')" (opened)="open($event)" />
+        </section>
+
+        <section class="panel wide">
+          <h2>{{ t('chart.moisture') }}</h2>
+          <p class="muted">{{ t('chart.moisture.note') }}</p>
+          <div class="chart" [appChart]="moistureOption()"></div>
+        </section>
+
+        <section class="panel wide">
+          <h2>{{ t('chart.yield') }}</h2>
+          <p class="muted">{{ t('unit.kg') }}</p>
+          <div class="chart" [appChart]="yieldOption()"></div>
+        </section>
+
+        <section class="panel narrow">
+          <h2>{{ t('chart.crops') }}</h2>
+          <p class="muted">{{ t('unit.ha') }}</p>
+          <div class="chart" [appChart]="cropOption()"></div>
+        </section>
+      </div>
+    }
   `,
 })
 export class DashboardPage {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
-  private readonly store = inject(Store);
-
+  protected readonly store = inject(Store);
+  private readonly router = inject(Router);
   protected readonly lands = this.store.lands;
+  protected readonly role = computed(() => this.store.user()?.role ?? 'producer');
+
+  /** One line under the title, in the manner of a station bulletin. */
+  protected readonly bulletin = computed(() => {
+    const lands = this.lands();
+    if (!lands.length) return '';
+    const latest = Math.max(...lands.map((l) => l.latest.t));
+    return this.t('dash.bulletin', {
+      date: this.i18n.date(latest, { weekday: 'long', day: 'numeric', month: 'long' }),
+      count: lands.length,
+      time: this.i18n.date(latest, { hour: '2-digit', minute: '2-digit' }),
+    });
+  });
+
+  protected readonly markers = computed<MapMarker[]>(() =>
+    this.lands().map((land) => {
+      const moisture = land.latest.soilMoisture;
+      return {
+        id: land.id,
+        lat: land.lat,
+        lng: land.lng,
+        label: `${land.name} · ${this.i18n.num(moisture, 1)}%`,
+        tone: moisture < DRY_THRESHOLD ? 'danger' : moisture < MOIST_THRESHOLD ? 'warn' : 'ok',
+      };
+    }),
+  );
+
+  protected readonly emptyKey = computed(() => `dash.empty.${this.role()}` as const);
+
+  protected open(id: number): void {
+    void this.router.navigate(['/lands', id]);
+  }
   private readonly overview = signal<Overview | null>(null);
 
   constructor() {
@@ -202,7 +264,7 @@ export class DashboardPage {
           center: ['36%', '50%'],
           padAngle: 3,
           itemStyle: { borderRadius: 6 },
-          label: { show: true, position: 'center', formatter: () => `${this.i18n.num(this.totalArea(), 2)}\n${this.t('unit.ha')}`, color: C.text, fontSize: 20, fontWeight: 600, lineHeight: 26 },
+          label: { show: true, position: 'center', formatter: () => `${this.i18n.num(this.totalArea(), 2)}\n${this.t('unit.ha')}`, color: C.text, fontSize: 20, fontWeight: 600, lineHeight: 26, fontFamily: "'Fraunces Variable', serif" },
           emphasis: { scale: true, scaleSize: 6 },
           data,
         },
@@ -225,7 +287,7 @@ export class DashboardPage {
           barGap: '10%',
           barMaxWidth: 18,
           data: lands.map((l) => l.expectedYield),
-          itemStyle: { color: 'rgba(148, 163, 184, 0.45)', borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: C.neutral, borderRadius: [4, 4, 0, 0] },
         },
         {
           name: this.t('chart.yield.realized'),
@@ -254,12 +316,12 @@ export class DashboardPage {
         {
           type: 'bar',
           barMaxWidth: 14,
-          data: rows.map((r) => ({ value: r.value, itemStyle: { color: r.value < DRY_THRESHOLD ? C.red : r.value < 50 ? C.amber : C.blue, borderRadius: [0, 6, 6, 0] } })),
+          data: rows.map((r) => ({ value: r.value, itemStyle: { color: r.value < DRY_THRESHOLD ? C.danger : r.value < MOIST_THRESHOLD ? C.amber : C.blue, borderRadius: [0, 6, 6, 0] } })),
           label: { show: true, position: 'right', color: C.muted, fontSize: 11, formatter: (p: { value: number }) => this.i18n.num(p.value, 1) },
           markLine: {
             symbol: 'none',
-            lineStyle: { color: C.red, type: 'dashed' },
-            label: { color: C.red, formatter: this.t('threshold.dry'), position: 'end' },
+            lineStyle: { color: C.danger, type: 'dashed' },
+            label: { color: C.danger, formatter: this.t('threshold.dry'), position: 'end' },
             data: [{ xAxis: DRY_THRESHOLD }],
           },
         },

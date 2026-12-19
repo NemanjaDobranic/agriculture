@@ -38,8 +38,10 @@ export class ChartDirective implements OnDestroy {
 
   constructor() {
     this.resize.observe(this.host);
+    const animation = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const textStyle = { fontFamily: "'Public Sans Variable', sans-serif" };
     // notMerge: a new option replaces the old one, so removed series disappear.
-    effect(() => this.chart.setOption(this.appChart(), true));
+    effect(() => this.chart.setOption({ animation, textStyle, ...this.appChart() }, true));
   }
 
   ngOnDestroy(): void {

@@ -2,16 +2,23 @@ import { Metric } from '../core/models';
 
 /** Colours shared by every chart, matched to the CSS variables in styles.scss. */
 export const C = {
-  text: '#e6edf3',
-  muted: '#8b98a9',
-  grid: 'rgba(148, 163, 184, 0.14)',
-  panel: '#151c26',
-  green: '#34d399',
-  teal: '#22d3ee',
-  amber: '#fbbf24',
-  red: '#f87171',
-  violet: '#a78bfa',
-  blue: '#60a5fa',
+  text: '#1f2a1c',
+  muted: '#55604f',
+  grid: 'rgba(31, 42, 28, 0.1)',
+  panel: '#fffdf7',
+  green: '#2f7d4f',
+  /** Sky: air humidity. */
+  teal: '#2a7fb8',
+  /** Sun: air temperature. */
+  amber: '#c9820a',
+  /** Clay: soil temperature. */
+  red: '#b4532a',
+  violet: '#6b5ca5',
+  /** Water: soil moisture. */
+  blue: '#0f766e',
+  lime: '#7a9a1a',
+  danger: '#b3261e',
+  neutral: 'rgba(31, 42, 28, 0.22)',
 };
 
 export const METRIC_COLOR: Record<Metric, string> = {
@@ -20,10 +27,13 @@ export const METRIC_COLOR: Record<Metric, string> = {
   airHumidity: C.teal,
   soilMoisture: C.blue,
   wind: C.violet,
-  light: C.green,
+  light: C.lime,
 };
 
-export const PALETTE = [C.green, C.teal, C.amber, C.violet, C.blue, C.red, '#f472b6', '#a3e635'];
+export const PALETTE = [C.green, C.amber, C.teal, C.red, C.violet, C.lime, C.blue, '#8a6d3b'];
+
+/** Cold to hot, for the temperature heatmap. */
+export const HEAT = ['#2c5f8a', '#6aa6a0', '#e6d98a', '#e09a3a', '#b4432a'];
 
 export const axisStyle = {
   axisLine: { lineStyle: { color: C.grid } },
@@ -33,9 +43,10 @@ export const axisStyle = {
 };
 
 export const tooltipStyle = {
-  backgroundColor: 'rgba(15, 20, 28, 0.96)',
-  borderColor: 'rgba(148, 163, 184, 0.25)',
+  backgroundColor: '#fffdf7',
+  borderColor: '#d9d2bf',
   textStyle: { color: C.text, fontSize: 12 },
+  extraCssText: 'box-shadow: 0 6px 18px rgba(31, 42, 28, 0.12);',
 };
 
 export const legendStyle = {
@@ -46,7 +57,7 @@ export const legendStyle = {
 };
 
 /** Vertical gradient fill for area charts. */
-export function fade(color: string, from = 0.35): object {
+export function fade(color: string, from = 0.28): object {
   return {
     type: 'linear',
     x: 0,

@@ -3,18 +3,23 @@
 Run for development:  flask --app app run --port 5001
 """
 import os
+import re
 import secrets
+import sqlite3
 from functools import wraps
 
 from flask import Flask, g, jsonify, request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.exceptions import HTTPException
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import HISTORY_HOURS, connect, init_db, now_ms, refresh_readings
 from generator import HOUR_MS
 
 TOKEN_MAX_AGE = 12 * 3600
+MIN_PASSWORD_LENGTH = 8
+ROLES = ("producer", "advisor", "admin")
+EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 CROPS = {"wheat", "maize", "barley", "potato", "sunflower", "tobacco", "peas", "hay"}
 
 LAND_QUERY = """
@@ -62,6 +67,11 @@ def land_json(row):
 
 def user_json(row):
     return {"id": row["id"], "name": row["name"], "email": row["email"], "role": row["role"]}
+
+
+def hash_password(password):
+    # pbkdf2 instead of the scrypt default: scrypt is missing from some Python builds.
+    return generate_password_hash(password, method="pbkdf2:sha256")
 
 
 def error(status, message):
@@ -178,6 +188,104 @@ def create_app(db_path=None):
         if user is None or not check_password_hash(user["password_hash"], str(data.get("password", ""))):
             return error(401, "Wrong email or password")
         return jsonify(token=signer.dumps(user["id"]), user=user_json(user))
+
+    @app.post("/api/auth/register")
+    def register():
+        """Open sign-up. New accounts are producers; an administrator can change the role."""
+        data = request.get_json(silent=True) or {}
+        name = str(data.get("name", "")).strip()
+        email = str(data.get("email", "")).strip().lower()
+        password = str(data.get("password", ""))
+        if len(name) < 2:
+            return error(400, "name must have at least 2 characters")
+        if not EMAIL.fullmatch(email):
+            return error(400, "email is not valid")
+        if len(password) < MIN_PASSWORD_LENGTH:
+            return error(400, f"password must have at least {MIN_PASSWORD_LENGTH} characters")
+        try:
+            cursor = db().execute(
+                "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'producer')",
+                (name, email, hash_password(password)),
+            )
+        except sqlite3.IntegrityError:
+            return error(409, "An account with this email already exists")
+        db().commit()
+        user = db().execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        return jsonify(token=signer.dumps(user["id"]), user=user_json(user)), 201
+
+    @app.put("/api/me/password")
+    @signed_in()
+    def change_password():
+        # shortcut: tokens issued before the change stay valid until they expire (12 h);
+        # store a per-user token version if sessions must end immediately.
+        data = request.get_json(silent=True) or {}
+        if not check_password_hash(g.user["password_hash"], str(data.get("current", ""))):
+            return error(403, "Current password is wrong")
+        password = str(data.get("next", ""))
+        if len(password) < MIN_PASSWORD_LENGTH:
+            return error(400, f"password must have at least {MIN_PASSWORD_LENGTH} characters")
+        db().execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), g.user["id"]))
+        db().commit()
+        return "", 204
+
+    @app.get("/api/users")
+    @signed_in("admin")
+    def users():
+        rows = db().execute(
+            "SELECT u.*, (SELECT COUNT(*) FROM lands WHERE owner_id = u.id) AS owned,"
+            " (SELECT COUNT(*) FROM lands WHERE advisor_id = u.id) AS advised FROM users u ORDER BY u.name"
+        )
+        return jsonify([{**user_json(row), "owned": row["owned"], "advised": row["advised"]} for row in rows])
+
+    def other_user(user_id):
+        """The account an administrator is acting on. Administrators cannot act on themselves here."""
+        if user_id == g.user["id"]:
+            return None, error(409, "You cannot change your own account here")
+        user = db().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return (user, None) if user else (None, error(404, "User not found"))
+
+    @app.put("/api/users/<int:user_id>")
+    @signed_in("admin")
+    def set_role(user_id):
+        user, problem = other_user(user_id)
+        if problem:
+            return problem
+        role = (request.get_json(silent=True) or {}).get("role")
+        if role not in ROLES:
+            return error(400, "unknown role")
+        owned = db().execute("SELECT COUNT(*) FROM lands WHERE owner_id = ?", (user_id,)).fetchone()[0]
+        if owned and role != "producer":
+            return error(409, "This user owns plots and must stay a producer")
+        if role != "advisor":
+            db().execute("UPDATE lands SET advisor_id = NULL WHERE advisor_id = ?", (user_id,))
+        db().execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        db().commit()
+        return "", 204
+
+    @app.post("/api/users/<int:user_id>/reset-password")
+    @signed_in("admin")
+    def reset_password(user_id):
+        """Set a random temporary password and return it once, for the administrator to pass on."""
+        user, problem = other_user(user_id)
+        if problem:
+            return problem
+        password = secrets.token_urlsafe(9)
+        db().execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), user_id))
+        db().commit()
+        return jsonify(password=password)
+
+    @app.delete("/api/users/<int:user_id>")
+    @signed_in("admin")
+    def delete_user(user_id):
+        user, problem = other_user(user_id)
+        if problem:
+            return problem
+        if db().execute("SELECT 1 FROM lands WHERE owner_id = ?", (user_id,)).fetchone():
+            return error(409, "This user owns plots; delete or reassign them first")
+        db().execute("UPDATE lands SET advisor_id = NULL WHERE advisor_id = ?", (user_id,))
+        db().execute("DELETE FROM users WHERE id = ?", (user_id,))
+        db().commit()
+        return "", 204
 
     @app.get("/api/advisors")
     @signed_in("admin")

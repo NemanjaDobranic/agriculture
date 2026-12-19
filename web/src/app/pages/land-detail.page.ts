@@ -6,7 +6,8 @@ import { I18n } from '../core/i18n';
 import { METRICS, METRIC_UNIT, Metric, Reading } from '../core/models';
 import { hourlyGrid, lastHours, summarize } from '../core/stats';
 import { Store } from '../core/store';
-import { C, METRIC_COLOR, axisStyle, fade, legendStyle, tooltipStyle } from '../shared/chart-theme';
+import { C, HEAT, METRIC_COLOR, axisStyle, fade, legendStyle, tooltipStyle } from '../shared/chart-theme';
+import { Icon } from '../shared/icon';
 import { ChartDirective } from '../shared/chart.directive';
 
 const RANGES = [24, 168, 720] as const;
@@ -23,10 +24,10 @@ const GAUGES: { metric: Metric; min: number; max: number }[] = [
 
 @Component({
   selector: 'app-land-detail',
-  imports: [ChartDirective, RouterLink],
+  imports: [ChartDirective, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a class="back" routerLink="/lands">← {{ t('detail.back') }}</a>
+    <a class="back" routerLink="/lands"><app-icon name="back" />{{ t('detail.back') }}</a>
 
     @if (land(); as land) {
       <header class="page-head">
@@ -44,8 +45,8 @@ const GAUGES: { metric: Metric; min: number; max: number }[] = [
         </div>
       </header>
 
-      <section class="card">
-        <div class="card-head">
+      <section class="panel">
+        <div class="panel-head">
           <div>
             <h2>{{ t('detail.timeline') }}</h2>
             <p class="muted">{{ t('detail.timeline.note') }}</p>
@@ -61,7 +62,7 @@ const GAUGES: { metric: Metric; min: number; max: number }[] = [
         <div class="chart tall" [appChart]="timelineOption()"></div>
       </section>
 
-      <section class="card">
+      <section class="panel">
         <h2>{{ t('detail.now') }}</h2>
         <div class="gauges">
           @for (gauge of gaugeOptions(); track $index) {
@@ -70,20 +71,20 @@ const GAUGES: { metric: Metric; min: number; max: number }[] = [
         </div>
       </section>
 
-      <section class="grid two">
-        <article class="card">
+      <div class="pair">
+        <section class="panel">
           <h2>{{ t('detail.heatmap') }}</h2>
           <p class="muted">{{ t('detail.heatmap.note') }}</p>
           <div class="chart" [appChart]="heatmapOption()"></div>
-        </article>
-        <article class="card">
+        </section>
+        <section class="panel">
           <h2>{{ t('detail.lightWind') }}</h2>
           <p class="muted">{{ t('range.' + range()) }}</p>
           <div class="chart" [appChart]="lightWindOption()"></div>
-        </article>
-      </section>
+        </section>
+      </div>
 
-      <section class="card">
+      <section class="panel">
         <h2>{{ t('detail.stats') }}</h2>
         <div class="table-wrap">
           <table class="table">
@@ -111,7 +112,11 @@ const GAUGES: { metric: Metric; min: number; max: number }[] = [
         </div>
       </section>
     } @else {
-      <p class="card muted">{{ t('detail.notFound') }}</p>
+      @if (store.loaded()) {
+        <p class="panel muted">{{ t('detail.notFound') }}</p>
+      } @else {
+        <p class="panel muted" aria-busy="true">{{ t('state.loading') }}</p>
+      }
     }
   `,
 })
@@ -122,7 +127,7 @@ export class LandDetailPage {
   protected readonly i18n = inject(I18n);
   // Template keys are built at runtime ('crop.' + key), so accept plain strings here.
   protected readonly t = this.i18n.t as (key: string, params?: Record<string, string | number>) => string;
-  private readonly store = inject(Store);
+  protected readonly store = inject(Store);
 
   protected readonly ranges = RANGES;
   protected readonly timeline = TIMELINE;
@@ -188,7 +193,7 @@ export class LandDetailPage {
           bottom: 12,
           borderColor: C.grid,
           backgroundColor: 'transparent',
-          fillerColor: 'rgba(52, 211, 153, 0.14)',
+          fillerColor: 'rgba(47, 125, 79, 0.16)',
           handleStyle: { color: C.green, borderColor: C.green },
           moveHandleStyle: { color: C.green },
           dataBackground: { lineStyle: { color: C.muted }, areaStyle: { color: C.grid } },
@@ -294,7 +299,7 @@ export class LandDetailPage {
         itemWidth: 10,
         textStyle: { color: C.muted, fontSize: 11 },
         formatter: (v: number) => `${Math.round(v)} °C`,
-        inRange: { color: ['#1e3a8a', '#0e7490', '#34d399', '#fbbf24', '#f87171'] },
+        inRange: { color: HEAT },
       },
       series: [
         {

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { I18n } from '../core/i18n';
 import { CROPS, CropKey, Land, LandType } from '../core/models';
 import { Store } from '../core/store';
+import { Icon } from '../shared/icon';
 import { DRY_THRESHOLD } from './dashboard.page';
 
 type SortKey = 'name' | 'municipality' | 'crop' | 'areaM2' | 'expectedYield' | 'realizedYield' | 'realization' | 'moisture' | 'airTemp';
@@ -17,7 +18,7 @@ interface Row {
 
 @Component({
   selector: 'app-lands',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-head">
@@ -26,11 +27,11 @@ interface Row {
         <p class="muted">{{ t('lands.subtitle', { count: rows().length }) }}</p>
       </div>
       @if (role() === 'producer') {
-        <a class="btn primary" routerLink="/lands/new">+ {{ t('nav.addLand') }}</a>
+        <a class="btn primary" routerLink="/lands/new"><app-icon name="plus" />{{ t('nav.addLand') }}</a>
       }
     </header>
 
-    <section class="card">
+    <section class="panel">
       <div class="filters">
         <input type="search" [placeholder]="t('lands.search')" [attr.aria-label]="t('lands.search')" [value]="query()" (input)="query.set($any($event.target).value)" />
         <select [attr.aria-label]="t('col.type')" (change)="type.set($any($event.target).value)">
@@ -83,7 +84,7 @@ interface Row {
                   </span>
                   {{ i18n.num(row.realization, 1) }}%
                 </td>
-                <td class="num" [class.red]="row.moisture < dry">{{ i18n.num(row.moisture, 1) }}%</td>
+                <td class="num" [class.dry]="row.moisture < dry">{{ i18n.num(row.moisture, 1) }}%</td>
                 <td class="num">{{ i18n.num(row.airTemp, 1) }} °C</td>
                 @if (role() === 'admin') {
                   <td>{{ row.land.ownerName }}</td>
@@ -110,7 +111,9 @@ interface Row {
               </tr>
             } @empty {
               <tr>
-                <td class="muted" colspan="12">{{ t('lands.empty') }}</td>
+                <td class="muted" colspan="12" [attr.aria-busy]="!store.loaded()">
+                  {{ t(!store.loaded() ? 'state.loading' : store.lands().length ? 'lands.empty' : 'dash.empty.' + role()) }}
+                </td>
               </tr>
             }
           </tbody>

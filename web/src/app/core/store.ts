@@ -23,9 +23,18 @@ export class Store {
   readonly advisors = signal<User[]>([]);
   /** True after a request failed because the API could not be reached. */
   readonly offline = signal(false);
+  /** False until the plots have been fetched once for this session. */
+  readonly loaded = signal(false);
 
   async signIn(email: string, password: string): Promise<void> {
-    const session = await this.api.login(email, password);
+    this.start(await this.api.login(email, password));
+  }
+
+  async register(name: string, email: string, password: string): Promise<void> {
+    this.start(await this.api.register(name, email, password));
+  }
+
+  private start(session: Session): void {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
     this.session.set(session);
   }
@@ -35,10 +44,12 @@ export class Store {
     this.session.set(null);
     this.lands.set([]);
     this.advisors.set([]);
+    this.loaded.set(false);
   }
 
   async loadLands(): Promise<void> {
     this.lands.set(await this.api.lands());
+    this.loaded.set(true);
     if (this.user()?.role === 'admin' && !this.advisors().length) this.advisors.set(await this.api.advisors());
   }
 
@@ -61,5 +72,7 @@ export class Store {
     this.lands.update((lands) => lands.map((l) => (l.id === id ? updated : l)));
   }
 }
+
+export const adminOnly: CanActivateFn = () => (inject(Store).user()?.role === 'admin' ? true : inject(Router).createUrlTree(['/dashboard']));
 
 export const signedIn: CanActivateFn = () => (inject(Store).session() ? true : inject(Router).createUrlTree(['/login']));
