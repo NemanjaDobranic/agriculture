@@ -14,7 +14,7 @@ const MapContainer = ({ coordinates, handleParentState }) => {
   const [currentPosition, setCurrentPosition] = useState({});
   const { isLoaded } = useJsApiLoader({
     id: "google-map-script",
-    googleMapsApiKey: "AIzaSyBL8TpDK8GDVBSCnmVLBRjPgaF57QpSomc",
+    googleMapsApiKey: process.env.REACT_APP_GOOGLE_MAPS_API_KEY,
   });
 
   //Hooks

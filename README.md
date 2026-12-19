@@ -55,7 +55,7 @@ mysql -u root -p -e "CREATE DATABASE agriculture"
 mysql -u root -p agriculture < agriculture.sql
 ```
 
-Set your MySQL credentials in `api/databaseinit.py` and the sender address in `api/emailinit.py`. The mail password is read from the `MAIL_PASSWORD` environment variable.
+Set your MySQL credentials in `api/databaseinit.py` and the sender address in `api/emailinit.py`. The mail password is read from the `MAIL_PASSWORD` environment variable. The Google Maps key is read from `REACT_APP_GOOGLE_MAPS_API_KEY`, which you can put in a `.env.local` file in the repository root.
 
 Install the backend dependencies and start the API on `http://127.0.0.1:5000`:
 
