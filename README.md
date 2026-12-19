@@ -13,6 +13,26 @@ Built with **React, Flask and MySQL**.
 - **Advisors.** An administrator assigns plots to advisors, who then see the data for those plots.
 - **Administration.** Searchable, filterable tables for managing users and all registered land.
 
+## Screenshots
+
+The interface is in Serbian.
+
+### Login
+
+![Login](./screenshots/login.png)
+
+### Producer: land overview
+
+![Land overview](./screenshots/lands.png)
+
+### Data analysis
+
+![Data analysis](./screenshots/data-analysis.png)
+
+### Administrator: all land and advisor assignment
+
+![Administrator view](./screenshots/admin-lands.png)
+
 ## Tech stack
 
 | Layer | Tools |
