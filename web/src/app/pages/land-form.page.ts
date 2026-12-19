@@ -107,8 +107,11 @@ export class LandFormPage implements OnInit {
     lng: [17.8 as number | null, [Validators.required, Validators.min(-180), Validators.max(180)]],
   });
 
-  ngOnInit(): void {
-    const land = this.editing() ? this.store.land(Number(this.id())) : undefined;
+  async ngOnInit(): Promise<void> {
+    if (!this.editing()) return;
+    // After a reload the plots are not in memory yet. A failure is reported by the HTTP interceptor.
+    if (!this.store.lands().length) await this.store.loadLands().catch(() => undefined);
+    const land = this.store.land(Number(this.id()));
     if (land) this.form.patchValue(land);
   }
 
@@ -117,14 +120,14 @@ export class LandFormPage implements OnInit {
     return control.invalid && control.touched;
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const value = this.form.getRawValue();
-    this.store.save(
-      {
+    const saved = await this.store
+      .save({
         ...value,
         // Validators guarantee these are numbers once the form is valid.
         areaM2: value.areaM2!,
@@ -132,9 +135,10 @@ export class LandFormPage implements OnInit {
         realizedYield: value.realizedYield!,
         lat: value.lat!,
         lng: value.lng!,
-      },
-      this.editing() ? Number(this.id()) : undefined,
-    );
-    void this.router.navigate(['/lands']);
+      }, this.editing() ? Number(this.id()) : undefined)
+      .then(() => true)
+      .catch(() => false);
+    // Stay on the form when saving failed, so the input is not lost.
+    if (saved) void this.router.navigate(['/lands']);
   }
 }

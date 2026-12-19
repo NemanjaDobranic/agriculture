@@ -1,23 +1,29 @@
 import { Land, Reading, User } from './models';
 
+/** Data for the static demo build, mirroring the seed in api/db.py. */
+export const DEMO_PASSWORD = 'demo1234';
+
 export const USERS: User[] = [
-  { id: 'u1', name: 'Sam Rivera', role: 'producer' },
-  { id: 'u2', name: 'Jordan Lee', role: 'producer' },
-  { id: 'u3', name: 'Taylor Kim', role: 'advisor' },
-  { id: 'u4', name: 'Casey Novak', role: 'advisor' },
-  { id: 'u5', name: 'Alex Morgan', role: 'admin' },
+  { id: 1, name: 'Sam Rivera', email: 'sam.rivera@example.com', role: 'producer' },
+  { id: 2, name: 'Jordan Lee', email: 'jordan.lee@example.com', role: 'producer' },
+  { id: 3, name: 'Taylor Kim', email: 'taylor.kim@example.com', role: 'advisor' },
+  { id: 4, name: 'Casey Novak', email: 'casey.novak@example.com', role: 'advisor' },
+  { id: 5, name: 'Alex Morgan', email: 'alex.morgan@example.com', role: 'admin' },
 ];
 
-export const LANDS: Land[] = [
-  { id: 1, name: 'North Field', ownerId: 'u1', advisorId: 'u3', municipality: 'Trebinje', place: 'Mosko', type: 'open', crop: 'wheat', areaM2: 18000, expectedYield: 9500, realizedYield: 10200, lat: 42.78, lng: 18.43 },
-  { id: 2, name: 'Greenhouse A', ownerId: 'u1', advisorId: 'u3', municipality: 'Trebinje', place: 'Lastva', type: 'protected', crop: 'potato', areaM2: 1200, expectedYield: 4200, realizedYield: 4650, lat: 42.71, lng: 18.47 },
-  { id: 3, name: 'River Plot', ownerId: 'u1', advisorId: 'u4', municipality: 'Bileća', place: 'Plana', type: 'open', crop: 'maize', areaM2: 15000, expectedYield: 12000, realizedYield: 10900, lat: 42.87, lng: 18.43 },
-  { id: 4, name: 'Hill Terrace', ownerId: 'u1', advisorId: null, municipality: 'Foča', place: 'Brod', type: 'open', crop: 'hay', areaM2: 6000, expectedYield: 2600, realizedYield: 2480, lat: 43.5, lng: 18.77 },
-  { id: 5, name: 'East Meadow', ownerId: 'u2', advisorId: 'u4', municipality: 'Banja Luka', place: 'Zalužani', type: 'open', crop: 'barley', areaM2: 8000, expectedYield: 3900, realizedYield: 4100, lat: 44.82, lng: 17.21 },
-  { id: 6, name: 'Greenhouse B', ownerId: 'u2', advisorId: 'u3', municipality: 'Bijeljina', place: 'Dvorovi', type: 'protected', crop: 'peas', areaM2: 900, expectedYield: 1500, realizedYield: 1710, lat: 44.8, lng: 19.25 },
-  { id: 7, name: 'Sunflower Strip', ownerId: 'u2', advisorId: null, municipality: 'Gradiška', place: 'Nova Topola', type: 'open', crop: 'sunflower', areaM2: 12000, expectedYield: 3300, realizedYield: 2950, lat: 45.05, lng: 17.3 },
-  { id: 8, name: 'Valley Parcel', ownerId: 'u2', advisorId: 'u4', municipality: 'Doboj', place: 'Kostajnica', type: 'open', crop: 'tobacco', areaM2: 5000, expectedYield: 1100, realizedYield: 1180, lat: 44.76, lng: 18.13 },
-  { id: 9, name: 'South Orchard Edge', ownerId: 'u2', advisorId: null, municipality: 'Derventa', place: 'Lug', type: 'open', crop: 'maize', areaM2: 9500, expectedYield: 7600, realizedYield: 7900, lat: 44.98, lng: 17.91 },
+/** A plot as stored, before names and the latest reading are joined in. */
+export type LandRecord = Omit<Land, 'ownerName' | 'advisorName' | 'latest'>;
+
+export const LANDS: LandRecord[] = [
+  { id: 1, name: 'North Field', ownerId: 1, advisorId: 3, municipality: 'Trebinje', place: 'Mosko', type: 'open', crop: 'wheat', areaM2: 18000, expectedYield: 9500, realizedYield: 10200, lat: 42.78, lng: 18.43 },
+  { id: 2, name: 'Greenhouse A', ownerId: 1, advisorId: 3, municipality: 'Trebinje', place: 'Lastva', type: 'protected', crop: 'potato', areaM2: 1200, expectedYield: 4200, realizedYield: 4650, lat: 42.71, lng: 18.47 },
+  { id: 3, name: 'River Plot', ownerId: 1, advisorId: 4, municipality: 'Bileća', place: 'Plana', type: 'open', crop: 'maize', areaM2: 15000, expectedYield: 12000, realizedYield: 10900, lat: 42.87, lng: 18.43 },
+  { id: 4, name: 'Hill Terrace', ownerId: 1, advisorId: null, municipality: 'Foča', place: 'Brod', type: 'open', crop: 'hay', areaM2: 6000, expectedYield: 2600, realizedYield: 2480, lat: 43.5, lng: 18.77 },
+  { id: 5, name: 'East Meadow', ownerId: 2, advisorId: 4, municipality: 'Banja Luka', place: 'Zalužani', type: 'open', crop: 'barley', areaM2: 8000, expectedYield: 3900, realizedYield: 4100, lat: 44.82, lng: 17.21 },
+  { id: 6, name: 'Greenhouse B', ownerId: 2, advisorId: 3, municipality: 'Bijeljina', place: 'Dvorovi', type: 'protected', crop: 'peas', areaM2: 900, expectedYield: 1500, realizedYield: 1710, lat: 44.8, lng: 19.25 },
+  { id: 7, name: 'Sunflower Strip', ownerId: 2, advisorId: null, municipality: 'Gradiška', place: 'Nova Topola', type: 'open', crop: 'sunflower', areaM2: 12000, expectedYield: 3300, realizedYield: 2950, lat: 45.05, lng: 17.3 },
+  { id: 8, name: 'Valley Parcel', ownerId: 2, advisorId: 4, municipality: 'Doboj', place: 'Kostajnica', type: 'open', crop: 'tobacco', areaM2: 5000, expectedYield: 1100, realizedYield: 1180, lat: 44.76, lng: 18.13 },
+  { id: 9, name: 'South Orchard Edge', ownerId: 2, advisorId: null, municipality: 'Derventa', place: 'Lug', type: 'open', crop: 'maize', areaM2: 9500, expectedYield: 7600, realizedYield: 7900, lat: 44.98, lng: 17.91 },
 ];
 
 const HOUR = 3_600_000;
@@ -41,7 +47,7 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
  * Simulated: a daily temperature cycle, slow weather drift, rain events that
  * refill soil moisture, and daylight that follows the hour of day.
  */
-export function generateReadings(land: Land, days = 30, end = Date.now()): Reading[] {
+export function generateReadings(land: Pick<Land, 'id' | 'type'>, days = 30, end = Date.now()): Reading[] {
   const rand = mulberry32(land.id * 7919);
   const greenhouse = land.type === 'protected';
   const base = 13 + (land.id % 4) + (greenhouse ? 5 : 0);

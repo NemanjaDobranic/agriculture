@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { EChartsCoreOption } from 'echarts/core';
+import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
-import { METRICS, METRIC_UNIT, Metric } from '../core/models';
+import { METRICS, METRIC_UNIT, Metric, Reading } from '../core/models';
 import { hourlyGrid, lastHours, summarize } from '../core/stats';
 import { Store } from '../core/store';
 import { C, METRIC_COLOR, axisStyle, fade, legendStyle, tooltipStyle } from '../shared/chart-theme';
@@ -130,10 +131,21 @@ export class LandDetailPage {
   protected readonly shown = signal<ReadonlySet<Metric>>(new Set(TIMELINE));
 
   protected readonly land = computed(() => this.store.land(Number(this.id())));
-  private readonly all = computed(() => {
-    const land = this.land();
-    return land ? this.store.readings(land) : [];
-  });
+  /** The full 30-day history; the period switch slices it without another request. */
+  private readonly all = signal<Reading[]>([]);
+
+  constructor() {
+    const api = inject(Api);
+    // A failed request is reported by the HTTP interceptor; the page keeps its empty state.
+    if (!this.store.lands().length) this.store.loadLands().catch(() => undefined);
+    effect(() => {
+      this.all.set([]);
+      api
+        .readings(Number(this.id()), 720)
+        .then((readings) => this.all.set(readings))
+        .catch(() => undefined);
+    });
+  }
   private readonly readings = computed(() => lastHours(this.all(), this.range()));
 
   protected readonly stats = computed(() => METRICS.map((metric) => ({ metric, ...summarize(this.readings(), metric) })));
@@ -248,6 +260,7 @@ export class LandDetailPage {
 
   protected readonly heatmapOption = computed<EChartsCoreOption>(() => {
     const { cells, dayStarts } = hourlyGrid(this.all(), 'airTemp', 14);
+    if (!cells.length) return {};
     const values = cells.map((c) => c.value);
     return {
       tooltip: {

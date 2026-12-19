@@ -86,18 +86,18 @@ interface Row {
                 <td class="num" [class.red]="row.moisture < dry">{{ i18n.num(row.moisture, 1) }}%</td>
                 <td class="num">{{ i18n.num(row.airTemp, 1) }} °C</td>
                 @if (role() === 'admin') {
-                  <td>{{ store.userName(row.land.ownerId) }}</td>
+                  <td>{{ row.land.ownerName }}</td>
                 }
                 <td>
                   @if (role() === 'admin') {
-                    <select [attr.aria-label]="t('col.advisor')" (change)="store.assignAdvisor(row.land.id, $any($event.target).value || null)">
+                    <select [attr.aria-label]="t('col.advisor')" (change)="assign(row.land, $any($event.target).value)">
                       <option value="" [selected]="!row.land.advisorId">{{ t('advisor.none') }}</option>
-                      @for (advisor of store.advisors; track advisor.id) {
+                      @for (advisor of store.advisors(); track advisor.id) {
                         <option [value]="advisor.id" [selected]="advisor.id === row.land.advisorId">{{ advisor.name }}</option>
                       }
                     </select>
                   } @else {
-                    {{ store.userName(row.land.advisorId) || t('advisor.none') }}
+                    {{ row.land.advisorName || t('advisor.none') }}
                   }
                 </td>
                 <td class="actions">
@@ -152,16 +152,13 @@ export class LandsPage {
     const rows = this.store
       .lands()
       .filter((land) => (!type || land.type === type) && (!crop || land.crop === crop))
-      .map((land) => {
-        const now = this.store.readings(land).at(-1)!;
-        return {
-          land,
-          crop: this.t('crop.' + land.crop),
-          realization: (land.realizedYield / land.expectedYield) * 100,
-          moisture: now.soilMoisture,
-          airTemp: now.airTemp,
-        };
-      })
+      .map((land) => ({
+        land,
+        crop: this.t('crop.' + land.crop),
+        realization: (land.realizedYield / land.expectedYield) * 100,
+        moisture: land.latest.soilMoisture,
+        airTemp: land.latest.airTemp,
+      }))
       .filter((row) => !query || [row.land.name, row.land.place, row.land.municipality, row.crop].some((text) => text.toLowerCase().includes(query)));
 
     const key = this.sortKey();
@@ -174,6 +171,11 @@ export class LandsPage {
       return (typeof x === 'string' ? x.localeCompare(y as string, this.i18n.locale()) : x - (y as number)) * direction;
     });
   });
+
+  constructor() {
+    // A failed request is reported by the HTTP interceptor.
+    this.store.loadLands().catch(() => undefined);
+  }
 
   protected sortBy(key: SortKey): void {
     if (this.sortKey() === key) this.ascending.update((v) => !v);
@@ -189,6 +191,10 @@ export class LandsPage {
   }
 
   protected remove(land: Land): void {
-    if (confirm(this.t('action.confirmDelete', { name: land.name }))) this.store.remove(land.id);
+    if (confirm(this.t('action.confirmDelete', { name: land.name }))) this.store.remove(land.id).catch(() => undefined);
+  }
+
+  protected assign(land: Land, advisorId: string): void {
+    this.store.assignAdvisor(land.id, advisorId ? Number(advisorId) : null).catch(() => undefined);
   }
 }

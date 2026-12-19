@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { EChartsCoreOption } from 'echarts/core';
+import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
-import { Land } from '../core/models';
-import { averageSeries, lastHours, summarize } from '../core/stats';
+import { Land, Overview } from '../core/models';
 import { Store } from '../core/store';
 import { C, PALETTE, axisStyle, fade, legendStyle, tooltipStyle } from '../shared/chart-theme';
 import { ChartDirective } from '../shared/chart.directive';
@@ -103,11 +103,20 @@ export class DashboardPage {
   private readonly store = inject(Store);
 
   protected readonly lands = this.store.lands;
-  private readonly series = computed(() => this.lands().map((land) => ({ land, readings: this.store.readings(land) })));
+  private readonly overview = signal<Overview | null>(null);
+
+  constructor() {
+    // A failed request is reported by the HTTP interceptor; the page keeps its empty state.
+    this.store.loadLands().catch(() => undefined);
+    inject(Api)
+      .overview()
+      .then((overview) => this.overview.set(overview))
+      .catch(() => undefined);
+  }
 
   protected readonly totalArea = computed(() => this.lands().reduce((sum, l) => sum + l.areaM2, 0) / 10_000);
-  protected readonly avgAirTemp = computed(() => this.dayAverage('airTemp'));
-  protected readonly avgMoisture = computed(() => this.dayAverage('soilMoisture'));
+  protected readonly avgAirTemp = computed(() => this.overview()?.airTemp24 ?? 0);
+  protected readonly avgMoisture = computed(() => this.overview()?.soilMoisture24 ?? 0);
   protected readonly realization = computed(() => {
     const expected = this.lands().reduce((sum, l) => sum + l.expectedYield, 0);
     const realized = this.lands().reduce((sum, l) => sum + l.realizedYield, 0);
@@ -116,8 +125,8 @@ export class DashboardPage {
 
   protected readonly alerts = computed<Alert[]>(() => {
     const alerts: Alert[] = [];
-    for (const { land, readings } of this.series()) {
-      const now = readings[readings.length - 1];
+    for (const land of this.lands()) {
+      const now = land.latest;
       if (now.soilMoisture < DRY_THRESHOLD) {
         alerts.push({ land, tone: 'danger', text: this.t('alerts.dry', { value: this.i18n.num(now.soilMoisture, 1) }) });
       }
@@ -131,9 +140,9 @@ export class DashboardPage {
   });
 
   protected readonly trendOption = computed<EChartsCoreOption>(() => {
-    const all = this.series().map((s) => s.readings);
-    const temp = averageSeries(all, 'airTemp', 168);
-    const humidity = averageSeries(all, 'airHumidity', 168);
+    const trend = this.overview()?.trend ?? [];
+    const temp = trend.map((p) => [p.t, p.airTemp]);
+    const humidity = trend.map((p) => [p.t, p.airHumidity]);
     return {
       tooltip: { trigger: 'axis', ...tooltipStyle, axisPointer: { lineStyle: { color: C.muted } } },
       legend: { ...legendStyle, top: 0, right: 0 },
@@ -233,8 +242,8 @@ export class DashboardPage {
   });
 
   protected readonly moistureOption = computed<EChartsCoreOption>(() => {
-    const rows = this.series()
-      .map(({ land, readings }) => ({ name: land.name, value: readings[readings.length - 1].soilMoisture }))
+    const rows = this.lands()
+      .map((land) => ({ name: land.name, value: land.latest.soilMoisture }))
       .sort((a, b) => a.value - b.value);
     return {
       tooltip: { trigger: 'axis', ...tooltipStyle, axisPointer: { type: 'shadow' }, valueFormatter: (v: number) => `${this.i18n.num(v, 1)} %` },
@@ -257,10 +266,4 @@ export class DashboardPage {
       ],
     };
   });
-
-  private dayAverage(metric: 'airTemp' | 'soilMoisture'): number {
-    const series = this.series();
-    if (!series.length) return 0;
-    return series.reduce((sum, s) => sum + summarize(lastHours(s.readings, 24), metric).avg, 0) / series.length;
-  }
 }

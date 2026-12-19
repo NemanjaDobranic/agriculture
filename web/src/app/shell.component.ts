@@ -33,6 +33,9 @@ import { LanguageSwitch } from './shared/language-switch';
           }
           <button type="button" class="btn small" (click)="signOut()">{{ t('nav.signOut') }}</button>
         </header>
+        @if (store.offline()) {
+          <p class="banner" role="alert">{{ t('error.offline') }}</p>
+        }
         <main class="content">
           <router-outlet />
         </main>

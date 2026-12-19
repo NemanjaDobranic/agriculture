@@ -15,13 +15,20 @@ const EN = {
   'role.advisor': 'Advisor',
   'role.admin': 'Administrator',
 
-  'login.title': 'Sign in to the demo',
-  'login.subtitle': 'Pick a demo account. Each role sees a different part of the system.',
+  'login.title': 'Sign in',
+  'login.subtitle': 'Use your account, or pick a demo account. Each role sees a different part of the system.',
   'login.producer': 'Manages their own plots and follows sensor data.',
   'login.advisor': 'Follows the plots assigned by the administrator.',
   'login.admin': 'Sees every plot and assigns advisors.',
   'login.enter': 'Continue as {name}',
   'login.note': 'Sensor data in this demo is simulated.',
+  'login.email': 'Email',
+  'login.password': 'Password',
+  'login.submit': 'Sign in',
+  'login.invalid': 'Wrong email or password.',
+  'login.demo': 'Demo accounts',
+  'login.demoHint': 'All demo accounts use the password {password}.',
+  'error.offline': 'The server cannot be reached. Check that the API is running and try again.',
 
   'dash.title': 'Overview',
   'dash.subtitle': 'Conditions and yield across your plots',
@@ -151,13 +158,20 @@ const SR: Record<Key, string> = {
   'role.advisor': 'Savjetodavac',
   'role.admin': 'Administrator',
 
-  'login.title': 'Prijava na demo',
-  'login.subtitle': 'Izaberite demo nalog. Svaka uloga vidi drugi dio sistema.',
+  'login.title': 'Prijava',
+  'login.subtitle': 'Koristite svoj nalog ili izaberite demo nalog. Svaka uloga vidi drugi dio sistema.',
   'login.producer': 'Upravlja svojim površinama i prati podatke sa senzora.',
   'login.advisor': 'Prati površine koje mu dodijeli administrator.',
   'login.admin': 'Vidi sve površine i dodjeljuje savjetodavce.',
   'login.enter': 'Nastavi kao {name}',
   'login.note': 'Podaci sa senzora u ovom demou su simulirani.',
+  'login.email': 'E-pošta',
+  'login.password': 'Lozinka',
+  'login.submit': 'Prijavi se',
+  'login.invalid': 'Pogrešna e-pošta ili lozinka.',
+  'login.demo': 'Demo nalozi',
+  'login.demoHint': 'Svi demo nalozi koriste lozinku {password}.',
+  'error.offline': 'Server nije dostupan. Provjerite da li je API pokrenut i pokušajte ponovo.',
 
   'dash.title': 'Pregled',
   'dash.subtitle': 'Uslovi i prinos na vašim površinama',
@@ -297,6 +311,8 @@ export class I18n {
   }
 
   date(timestamp: number, options: Intl.DateTimeFormatOptions): string {
+    // Charts ask for labels before their data has loaded; there is no date to show yet.
+    if (!Number.isFinite(timestamp)) return '';
     return new Intl.DateTimeFormat(this.locale(), options).format(timestamp);
   }
 }
