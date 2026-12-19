@@ -55,7 +55,7 @@ mysql -u root -p -e "CREATE DATABASE agriculture"
 mysql -u root -p agriculture < agriculture.sql
 ```
 
-Set your MySQL credentials in `api/databaseinit.py` and your mail account in `api/emailinit.py`.
+Set your MySQL credentials in `api/databaseinit.py` and the sender address in `api/emailinit.py`. The mail password is read from the `MAIL_PASSWORD` environment variable.
 
 Install the backend dependencies and start the API on `http://127.0.0.1:5000`:
 
