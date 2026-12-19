@@ -1,17 +1,78 @@
-Web application for monitoring agrometeorological conditions in agriculture crops production region.
-Tech stack: React, Flask, MySQL
+# Agriculture
 
-## How to start
+A web application for monitoring agrometeorological conditions on crop production land. Sensor measurements are pulled from the **ThingSpeak** IoT platform into a local database and shown as charts, so producers and their advisors can follow conditions on each plot.
 
-1. Clone repository
-2. Install dependencies (npm i)
-3. To start the project first enter npm react-scripts start and npm start-api
+Built with **React, Flask and MySQL**.
 
-## Functionality requirements
+## Features
 
-- User registration 
-- Password reset 
-- Home screen 
-- Entry, modification and deletion of production areas 
-- Data visualization and analysis 
-- Connecting the local database to the ThingSpeak platform
+- **Accounts and roles.** Registration, login and password reset by email. Three roles: producer, advisor and administrator, each with its own home screen.
+- **Land management.** Producers add, edit and delete their plots, with crop, land type and location picked on a Google map.
+- **ThingSpeak integration.** A plot is linked to a ThingSpeak channel. A background job fetches new measurements on a schedule and stores them in MySQL.
+- **Data analysis.** Measurements are drawn as time series charts with zoom and pan.
+- **Advisors.** An administrator assigns plots to advisors, who then see the data for those plots.
+- **Administration.** Searchable, filterable tables for managing users and all registered land.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Frontend | React 17, React Router 5, React Bootstrap, `react-table` |
+| Charts and maps | Chart.js with the zoom plugin, Google Maps (`@react-google-maps/api`) |
+| Backend | Flask, Flask-MySQLdb, Flask-Mail, Flask-CORS, APScheduler |
+| Database | MySQL |
+| IoT | ThingSpeak REST API |
+
+## Project structure
+
+```
+api/              Flask API
+├── app.py                routes
+├── model*.py             database queries, grouped by feature
+├── thingSpeak.py         ThingSpeak sync
+├── databaseinit.py       MySQL connection settings
+└── emailinit.py          mail settings
+src/              React app, one folder per feature
+agriculture.sql   database dump
+```
+
+## Getting started
+
+Requirements: Node.js, Python 3 and MySQL.
+
+```bash
+git clone https://github.com/NemanjaDobranic/agriculture.git
+cd agriculture
+```
+
+Create the database and import the dump:
+
+```bash
+mysql -u root -p -e "CREATE DATABASE agriculture"
+```
+
+```bash
+mysql -u root -p agriculture < agriculture.sql
+```
+
+Set your MySQL credentials in `api/databaseinit.py` and your mail account in `api/emailinit.py`.
+
+Install the backend dependencies and start the API on `http://127.0.0.1:5000`:
+
+```bash
+pip install flask flask-cors flask-mysqldb flask-mail apscheduler
+```
+
+```bash
+npm run start-api
+```
+
+In a second terminal, install the frontend dependencies and start the app on `http://localhost:3000`:
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
